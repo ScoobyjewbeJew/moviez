@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Moviez</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0"></script>
+  <style>
+    :root {
+      --bg: #030303;
+      --text: #ffffff;
+      --muted: #9da0a9;
+      --accent: #e50914;
+      --max: 1500px;
+      --shadow: 0 18px 50px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      cursor: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", sans-serif;
+      color: var(--text);
+      background: #000;
+      overflow-x: hidden;
+      position: relative;
+      cursor: none;
+    }
+
+    a, button, input, label, .tile, .launch-link, select, .genre-chip, .rail-arrow, .media-card {
+      cursor: none;
+    }
+
+    #gridCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background: #000;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .bg-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 12%, rgba(255,255,255,0.04), transparent 24%),
+        radial-gradient(circle at 15% 0%, rgba(229,9,20,0.08), transparent 22%),
+        radial-gradient(circle at 85% 8%, rgba(255,255,255,0.03), transparent 18%),
+        linear-gradient(180deg, rgba(0,0,0,0.1), rgba(0,0,0,0.42));
+    }
+
+    .cursor-dot, .cursor-ring {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 99999;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: opacity .2s ease, transform .18s ease;
+    }
+
+    .cursor-dot {
+      width: 8px;
+      height: 8px;
+      background: #ffffff;
+      box-shadow: 0 0 16px rgba(255,255,255,.25);
+    }
+
+    .cursor-ring {
+      width: 28px;
+      height: 28px;
+      border: 1px solid rgba(255,255,255,.32);
+      background: rgba(255,255,255,.02);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .cursor-ring.active {
+      transform: translate(-50%, -50%) scale(1.45);
+      border-color: rgba(255,255,255,.55);
+      background: rgba(255,255,255,.04);
+    }
+
+    .page {
+      width: min(calc(100% - 28px), var(--max));
+      margin-inline: auto;
+      position: relative;
+      z-index: 1;
+      padding: 28px 0 72px;
+    }
+
+    .hero {
+      display: grid;
+      gap: 14px;
+      padding-top: 8px;
+      margin-bottom: 12px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 10px;
+    }
+
+    .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px; /* Added slight gap for the circle */
+    text-decoration: none;
+    color: #fff;
+}
+
+.brand-mark {
+    width: 28px;
+    height: 28px;
+    border: 2px solid #e50914; /* Red circle outline */
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 0 10px rgba(229, 9, 20, 0.2);
+}
+
+.brand-mark::after {
+    content: "";
+    width: 0;
+    height: 0;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    border-left: 10px solid #e50914; /* Triangle color */
+    display: block;
+}
+
+    .brand-text {
+      font-family: "Space Grotesk", sans-serif;
+      margin-bottom: 1.4px; /* Nudges the text slightly higher */
+      font-size: inherit; /* Ensures it maintains the correct size */
+      font-size: clamp(1rem, 1.5vw, 1.15rem);
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .topnav {
+      display: inline-flex;
+      gap: 18px;
+      align-items: center;
+      color: #d8d8dd;
+      font-size: .95rem;
+      font-weight: 700;
+    }
+
+    .topnav span {
+      position: relative;
+      opacity: .68;
+    }
+
+    .topnav .active {
+      opacity: 1;
+      color: #fff;
+    }
+
+    .topnav .active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .searchbar {
+      width: min(100%, 980px);
+      margin-inline: auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 18px;
+      height: 64px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(8,8,8,.78), rgba(11,11,11,.88));
+      border: 1px solid rgba(255,255,255,.07);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow:
+        0 10px 30px rgba(0,0,0,.28),
+        inset 0 1px 0 rgba(255,255,255,.03);
+      transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+    }
+
+    .searchbar:focus-within {
+      border-color: rgba(255,255,255,.15);
+      box-shadow:
+        0 0 0 3px rgba(255,255,255,.035),
+        0 14px 34px rgba(0,0,0,.34);
+      transform: translateY(-1px);
+    }
+
+    .search-icon {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      color: #f3f4f6;
+      opacity: .92;
+    }
+
+    .search-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      font-family: "Inter", sans-serif;
+    }
+
+    .search-input::placeholder {
+      color: #8b8b92;
+      font-weight: 500;
+    }
+
+    .search-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      color: var(--accent);
+      transition: transform .18s ease, filter .18s ease;
+      display: grid;
+      place-items: center;
+    }
+
+    .search-btn svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .search-btn:hover {
+      transform: scale(1.08);
+      filter: drop-shadow(0 0 10px rgba(229,9,20,.2));
+    }
+
+    .api-note {
+      margin-top: 8px;
+      color: #b5b5ba;
+      font-size: .8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      width: min(100%, 980px);
+      margin-inline: auto;
+      padding-left: 6px;
+    }
+
+    .api-note a {
+      color: #fff;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(255,255,255,.16);
+    }
+
+    .genre-filter-wrap {
+      width: min(100%, 1320px);
+      margin: 8px auto 0;
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 4px 2px 4px;
+    }
+
+    .genre-filter-wrap::-webkit-scrollbar { display: none; }
+
+    .genre-chip {
+      flex: 0 0 auto;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.04);
+      color: #e9e9ec;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: .83rem;
+      font-weight: 700;
+      letter-spacing: .02em;
+      transition: transform .2s ease, background .2s ease, border-color .2s ease, color .2s ease;
+    }
+
+    .genre-chip:hover,
+    .genre-chip.active {
+      transform: translateY(-1px);
+      background: rgba(229,9,20,.14);
+      border-color: rgba(229,9,20,.35);
+      color: #fff;
+    }
+
+    .search-info {
+      width: min(100%, 980px);
+      margin: 10px auto 2px;
+      color: var(--muted);
+      font-size: .96rem;
+      min-height: 24px;
+      padding-left: 6px;
+    }
+
+    .featured-rails {
+      margin-top: 18px;
+      display: grid;
+      gap: 34px;
+    }
+
+    .featured-rails.hidden,
+    .genre-filter-wrap.hidden {
+      display: none !important;
+    }
+
+    .rail-section {
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeUp .65s ease forwards;
+    }
+
+    .rail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .rail-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .rail-accent {
+      width: 4px;
+      height: 24px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ff3a44, #bc000c);
+      box-shadow: 0 0 18px rgba(229,9,20,.25);
+      flex: 0 0 auto;
+    }
+
+    .rail-title {
+      margin: 0;
+      font-size: clamp(1.35rem, 2vw, 2rem);
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .rail-sub {
+      color: var(--muted);
+      font-size: .9rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .rail-controls {
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+
+    .rail-arrow {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.04);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform .2s ease, background .2s ease, border-color .2s ease, opacity .2s ease;
+    }
+
+    .rail-arrow:hover {
+      transform: translateY(-2px) scale(1.03);
+      background: rgba(255,255,255,.08);
+      border-color: rgba(255,255,255,.18);
+    }
+
+    .rail {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(235px, 235px);
+      gap: 16px;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scroll-behavior: smooth;
+      padding: 4px 2px 4px;
+      scrollbar-width: none;
+    }
+
+    .rail::-webkit-scrollbar { display: none; }
+
+    .media-card {
+      position: relative;
+      scroll-snap-align: start;
+      min-height: 340px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(21,21,21,.72);
+      border: 1px solid rgba(255,255,255,.08);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      isolation: isolate;
+      transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+      cursor: pointer;
+    }
+
+    .media-card:hover {
+      transform: translateY(-7px);
+      box-shadow: 0 28px 52px rgba(0,0,0,.45);
+      border-color: rgba(255,255,255,.16);
+    }
+
+    .card-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      transform: scale(1.03);
+      filter: saturate(.95) brightness(.88);
+      transition: transform .42s ease, filter .42s ease;
+    }
+
+    .media-card:hover .card-bg {
+      transform: scale(1.08);
+      filter: saturate(1.08) brightness(1);
+    }
+
+    .media-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,.04) 0%, rgba(0,0,0,.12) 34%, rgba(0,0,0,.88) 100%);
+      z-index: 0;
+    }
+
+    .card-top-fade {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 38%;
+      background: linear-gradient(180deg, rgba(0,0,0,.34), transparent);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .card-content {
+      position: absolute;
+      inset: auto 0 0 0;
+      z-index: 1;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .card-meta-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: .68rem;
+      font-weight: 900;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.09);
+      color: #fff;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .pill.score {
+      background: rgba(255,255,255,.92);
+      color: #111;
+      border-color: transparent;
+      font-weight: 800;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.1rem;
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: -.03em;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-shadow: 0 3px 18px rgba(0,0,0,.4);
+    }
+
+    .card-sub {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      color: #d0d0d0;
+      font-size: .83rem;
+      font-weight: 600;
+    }
+
+    .card-sub .dot { opacity: .45; }
+
+    .launch-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      text-align: center;
+      padding: 11px 12px;
+      border-radius: 11px;
+      font-weight: 800;
+      color: #fff;
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform .2s ease, background .2s ease, border-color .2s ease;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .launch-link:hover {
+      transform: translateY(-1px);
+      background: rgba(255,255,255,.18);
+      border-color: rgba(255,255,255,.16);
+    }
+
+    .launch-link:active { transform: scale(.985); }
+
+    .tv-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .tv-select {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.1);
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: "Inter", sans-serif;
+      font-size: .82rem;
+      font-weight: 700;
+      outline: none;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .results-wrap {
+      margin-top: 26px;
+      display: none;
+    }
+
+    .results-wrap.show {
+      display: block;
+    }
+
+    .results-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    .results-title {
+      margin: 0;
+      font-size: clamp(1.25rem, 2vw, 1.8rem);
+      font-weight: 800;
+      letter-spacing: -.03em;
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    .tile {
+      position: relative;
+      min-height: 420px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(21,21,21,.72);
+      border: 1px solid rgba(255,255,255,.08);
+      box-shadow: 0 14px 34px rgba(0,0,0,.24);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      transform: translateY(24px);
+      animation: fadeUp .65s ease forwards;
+      isolation: isolate;
+      transition: transform .26s ease, box-shadow .26s ease, border-color .26s ease;
+      cursor: pointer;
+    }
+
+    .tile:hover {
+      transform: translateY(-7px);
+      box-shadow: 0 22px 44px rgba(0,0,0,.34);
+      border-color: rgba(255,255,255,.14);
+    }
+
+    .tile-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      transform: scale(1.03);
+      transition: transform .38s ease, filter .38s ease;
+      filter: saturate(0.9) brightness(0.9);
+    }
+
+    .tile:hover .tile-bg {
+      transform: scale(1.08);
+      filter: saturate(1.1) brightness(1);
+    }
+
+    .tile::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,.02) 0%, rgba(0,0,0,.16) 42%, rgba(0,0,0,.96) 100%);
+    }
+
+    .tile-content {
+      position: absolute;
+      inset: auto 0 0 0;
+      z-index: 1;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+      color: #fff;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: .7rem;
+      font-weight: 900;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.08);
+      color: #fff;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .score {
+      background: #fff;
+      color: #101010;
+      border-color: transparent;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 1.08rem;
+      line-height: 1.18;
+      font-weight: 800;
+    }
+
+    .sub {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      color: #d0d0d0;
+      font-size: .86rem;
+    }
+
+    .overview {
+      margin: 0;
+      color: #c9c9c9;
+      font-size: .87rem;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .empty-state {
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      border-radius: 18px;
+      padding: 24px;
+      color: var(--muted);
+      font-weight: 600;
+      grid-column: 1 / -1;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity .7s ease, transform .7s ease;
+    }
+
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.9);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+      padding: 20px;
+      overflow-y: auto;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    #modal.open { display: flex; }
+
+    #modal .modal-content {
+      background: rgba(17,17,17,.88);
+      max-width: 800px;
+      width: 100%;
+      max-height: 90vh;
+      border-radius: 20px;
+      padding: 40px;
+      position: relative;
+      color: #fff;
+      overflow-y: auto;
+      border: 1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 24px 60px rgba(0,0,0,.45);
+    }
+
+    #modal .modal-close {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      font-size: 30px;
+      color: #fff;
+      border: none;
+      background: none;
+      cursor: pointer;
+    }
+
+    #modal .trailer-container {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      margin-bottom: 20px;
+    }
+
+    #modal .trailer-container iframe {
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+    }
+
+    #modal h1 { margin-top: 0; }
+    #modal p { line-height: 1.5; }
+    #modal .cast-list {
+      margin-top: 1em;
+      font-size: 0.9rem;
+      color: #ccc;
+    }
+
+    @media (max-width: 1200px) {
+      .results { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .rail { grid-auto-columns: minmax(220px, 220px); }
+    }
+
+    @media (max-width: 920px) {
+      .results { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .rail { grid-auto-columns: minmax(200px, 200px); }
+      .rail-title { font-size: 1.45rem; }
+    }
+
+    @media (max-width: 680px) {
+      .page { width: min(calc(100% - 18px), var(--max)); }
+      .topbar { align-items: flex-start; flex-direction: column; gap: 10px; }
+      .searchbar { padding: 0 12px; border-radius: 18px; }
+      .search-input { min-height: 60px; }
+      .search-btn svg { width: 24px; height: 24px; }
+      .results { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      .tile { min-height: 395px; }
+      .rail-head { align-items: flex-end; }
+      .rail-controls { display: none; }
+      .rail { grid-auto-columns: minmax(170px, 170px); gap: 12px; }
+      .media-card { min-height: 290px; }
+      .genre-chip { padding: 9px 12px; font-size: .78rem; }
+    }
+
+    @media (max-width: 460px) {
+      .results { grid-template-columns: 1fr; }
+      .searchbar { gap: 8px; }
+      .rail-title { font-size: 1.25rem; }
+      .media-card { min-height: 280px; }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      html, body, a, button, input, label, .tile, .launch-link, select, .genre-chip, .rail-arrow, .media-card {
+        cursor: auto;
+      }
+      .cursor-dot, .cursor-ring {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gridCanvas" aria-hidden="true"></canvas>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <div class="cursor-ring" aria-hidden="true"></div>
+  <div class="cursor-dot" aria-hidden="true"></div>
+
+  <main class="page" role="main">
+    <section class="hero" aria-label="Search movies and TV shows">
+      <div class="topbar reveal">
+     <div class="brand">
+  <span class="brand-mark" aria-hidden="true"></span>
+  <span class="brand-text">Moviez</span>
+</div>
+        <div class="topnav" aria-label="Content type">
+          <span class="active">Movies</span>
+          <span>Series</span>
+        </div>
+      </div>
+
+      <form id="searchForm" class="searchbar reveal" role="search">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M11 4.75A6.25 6.25 0 1 1 11 17.25A6.25 6.25 0 0 1 11 4.75Z" stroke="currentColor" stroke-width="2"></path>
+          <path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="Search movies or TV shows..." autocomplete="off" aria-label="Search movies or TV shows" />
+        <button class="search-btn" type="submit" aria-label="Search">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 20L21 12L4 4L7.8 10.6L15 12L7.8 13.4L4 20Z" fill="currentColor"></path>
+          </svg>
+        </button>
+      </form>
+
+      <div class="api-note reveal">API: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a></div>
+      <div id="genreFilters" class="genre-filter-wrap reveal" aria-label="Browse by genre"></div>
+      <div id="searchInfo" class="search-info reveal" aria-live="polite" aria-atomic="true"></div>
+    </section>
+
+    <section id="featuredRails" class="featured-rails" aria-label="Browse by genre"></section>
+
+    <section id="resultsWrap" class="results-wrap" aria-live="polite" aria-atomic="true">
+      <div class="results-head">
+        <h2 class="results-title">Search Results</h2>
+      </div>
+      <section id="results" class="results"></section>
+    </section>
+  </main>
+
+  <div id="modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modalTitle">
+    <div class="modal-content">
+      <button class="modal-close" aria-label="Close details">&times;</button>
+      <div id="modalBody">
+        <h1 id="modalTitle"></h1>
+        <div class="trailer-container" id="modalTrailer" style="display:none;">
+          <iframe id="modalTrailerIframe" src="" frameborder="0" allowfullscreen></iframe>
+        </div>
+        <p id="modalOverview"></p>
+        <p><strong>Release Date:</strong> <span id="modalRelease"></span></p>
+        <p><strong>Rating:</strong> <span id="modalRating"></span></p>
+        <p><strong>Language:</strong> <span id="modalLanguage"></span></p>
+        <p class="cast-list"><strong>Cast:</strong> <span id="modalCast"></span></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gridCanvas');
+      const ctx = canvas.getContext('2d');
+      let w, h, dpr;
+
+      const pointer = {
+        x: window.innerWidth * 0.5,
+        y: window.innerHeight * 0.5,
+        tx: window.innerWidth * 0.5,
+        ty: window.innerHeight * 0.5,
+        active: false,
+        radius: 160,
+        force: 42
+      };
+
+      const config = {
+        spacing: 34,
+        tension: 1.55,
+        falloff: 1.85,
+        drift: 0.0009
+      };
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function setPointer(x, y) {
+        pointer.tx = x;
+        pointer.ty = y;
+        pointer.active = true;
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('mousemove', (e) => setPointer(e.clientX, e.clientY), { passive: true });
+      window.addEventListener('touchstart', (e) => {
+        const t = e.touches[0];
+        if (t) setPointer(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        const t = e.touches[0];
+        if (t) setPointer(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener('touchend', () => pointer.active = false);
+
+      function warpPoint(x, y, time) {
+        const dx = x - pointer.x;
+        const dy = y - pointer.y;
+        const dist = Math.hypot(dx, dy) || 0.0001;
+        const influence = Math.max(0, 1 - dist / pointer.radius);
+        const eased = Math.pow(influence, config.falloff);
+
+        const angle = Math.atan2(dy, dx);
+        const push = pointer.force * eased * config.tension;
+
+        const wave = Math.sin((x + y) * 0.018 + time * 0.0012) * 1.4;
+        const sway = Math.cos((x - y) * 0.012 - time * config.drift * 1000) * 1.1;
+
+        return {
+          x: x + Math.cos(angle) * push + wave,
+          y: y + Math.sin(angle) * push + sway
+        };
+      }
+
+      function drawLine(points, baseAlpha, width, baseColor, highlightColor) {
+        if (points.length < 2) return;
+
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+
+        for (let i = 1; i < points.length - 1; i++) {
+          const xc = (points[i].x + points[i + 1].x) * 0.5;
+          const yc = (points[i].y + points[i + 1].y) * 0.5;
+          ctx.quadraticCurveTo(points[i].x, points[i].y, xc, yc);
+        }
+
+        const last = points[points.length - 1];
+        ctx.lineTo(last.x, last.y);
+
+        const grad = ctx.createLinearGradient(points[0].x, points[0].y, last.x, last.y);
+        grad.addColorStop(0, baseColor);
+        grad.addColorStop(1, highlightColor);
+
+        ctx.strokeStyle = grad;
+        ctx.globalAlpha = baseAlpha;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      function render(time) {
+        pointer.x += (pointer.tx - pointer.x) * 0.16;
+        pointer.y += (pointer.ty - pointer.y) * 0.16;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const spacing = config.spacing;
+        const cols = Math.ceil(w / spacing) + 2;
+        const rows = Math.ceil(h / spacing) + 2;
+
+        ctx.save();
+        ctx.translate(-spacing, -spacing);
+
+        for (let xi = 0; xi < cols; xi++) {
+          const x = xi * spacing;
+          const points = [];
+          for (let y = 0; y <= h + spacing * 2; y += 10) {
+            points.push(warpPoint(x, y, time));
+          }
+          drawLine(points, 0.050, 1, 'rgba(150,150,150,1)', 'rgba(220,220,220,1)');
+        }
+
+        for (let yi = 0; yi < rows; yi++) {
+          const y = yi * spacing;
+          const points = [];
+          for (let x = 0; x <= w + spacing * 2; x += 10) {
+            points.push(warpPoint(x, y, time));
+          }
+          drawLine(points, 0.050, 1, 'rgba(150,150,150,1)', 'rgba(220,220,220,1)');
+        }
+
+        ctx.restore();
+        requestAnimationFrame(render);
+      }
+
+      resize();
+      requestAnimationFrame(render);
+    })();
+
+    const API_KEY = "fab70840ee085bc5b8a2f9b8d33997dd";
+    const BACKDROP = "https://image.tmdb.org/t/p/w1280";
+    const POSTER = "https://image.tmdb.org/t/p/w780";
+
+    const GENRES = [
+      { id: 28, name: "Action" },
+      { id: 12, name: "Adventure" },
+      { id: 16, name: "Animation" },
+      { id: 99, name: "Documentary" },
+      { id: 35, name: "Comedy" },
+      { id: 80, name: "Crime" },
+      { id: 18, name: "Drama" },
+      { id: 10751, name: "Family" },
+      { id: 14, name: "Fantasy" },
+      { id: 36, name: "History" },
+      { id: 27, name: "Horror" },
+      { id: 10402, name: "Musical" },
+      { id: 9648, name: "Mystery" },
+      { id: 10749, name: "Romance" },
+      { id: 878, name: "Sci-Fi" },
+      { id: 53, name: "Thriller" },
+      { id: 10752, name: "War" }
+    ];
+
+    const SPECIAL_SECTIONS = [
+      { key: "trending", title: "Trending Today", subtitle: "What everyone’s watching now" },
+      { key: "top_rated", title: "Top Rated", subtitle: "Critically loved picks" }
+    ];
+
+    const searchForm = document.getElementById("searchForm");
+    const searchInput = document.getElementById("searchInput");
+    const searchInfo = document.getElementById("searchInfo");
+    const resultsEl = document.getElementById("results");
+    const resultsWrap = document.getElementById("resultsWrap");
+    const featuredRails = document.getElementById("featuredRails");
+    const genreFilters = document.getElementById("genreFilters");
+
+    const modal = document.getElementById("modal");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalTrailer = document.getElementById("modalTrailer");
+    const modalTrailerIframe = document.getElementById("modalTrailerIframe");
+    const modalOverview = document.getElementById("modalOverview");
+    const modalRelease = document.getElementById("modalRelease");
+    const modalRating = document.getElementById("modalRating");
+    const modalLanguage = document.getElementById("modalLanguage");
+    const modalCast = document.getElementById("modalCast");
+    const modalClose = modal.querySelector(".modal-close");
+
+    const cursorDot = document.querySelector(".cursor-dot");
+    const cursorRing = document.querySelector(".cursor-ring");
+
+    const ringRadius = 14;
+    let ringX = window.innerWidth / 2;
+    let ringY = window.innerHeight / 2;
+    let mouseX = ringX;
+    let mouseY = ringY;
+
+    const tvShowDetailsCache = {};
+    const genreRailCache = new Map();
+
+    function showSearchMode() {
+      featuredRails.classList.add("hidden");
+      genreFilters.classList.add("hidden");
+      resultsWrap.classList.add("show");
+    }
+
+    function showBrowseMode() {
+      featuredRails.classList.remove("hidden");
+      genreFilters.classList.remove("hidden");
+      resultsWrap.classList.remove("show");
+      resultsEl.innerHTML = "";
+      searchInfo.textContent = "";
+    }
+
+    function animateCursor() {
+      ringX += (mouseX - ringX) * 0.18;
+      ringY += (mouseY - ringY) * 0.18;
+
+      const dx = mouseX - ringX;
+      const dy = mouseY - ringY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      let dotX, dotY;
+
+      if (dist > ringRadius) {
+        dotX = ringX + dx * (ringRadius / dist);
+        dotY = ringY + dy * (ringRadius / dist);
+      } else {
+        dotX = mouseX;
+        dotY = mouseY;
+      }
+
+      cursorDot.style.left = dotX + "px";
+      cursorDot.style.top = dotY + "px";
+      cursorRing.style.left = ringX + "px";
+      cursorRing.style.top = ringY + "px";
+
+      requestAnimationFrame(animateCursor);
+    }
+    animateCursor();
+
+    window.addEventListener("pointermove", (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    function bindCursorHoverTargets(scope = document) {
+      scope.querySelectorAll("a, button, input, label, .tile, .launch-link, select, .genre-chip, .rail-arrow, .media-card").forEach((el) => {
+        el.addEventListener("mouseenter", () => cursorRing.classList.add("active"));
+        el.addEventListener("mouseleave", () => cursorRing.classList.remove("active"));
+      });
+    }
+
+    bindCursorHoverTargets();
+    window.addEventListener("mousedown", () => cursorRing.classList.add("active"));
+    window.addEventListener("mouseup", () => cursorRing.classList.remove("active"));
+
+    function escapeHtml(str = "") {
+      return str
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function getDate(item) {
+      return item.release_date || item.first_air_date || "";
+    }
+
+    function getYear(item) {
+      const date = getDate(item);
+      return date ? date.slice(0, 4) : "N/A";
+    }
+
+    function getType(item) {
+      const media = item.media_type || (item.first_air_date ? "tv" : "movie");
+      return media === "tv" ? "TV" : "Movie";
+    }
+
+    function imageStyle(item) {
+      const path = item.backdrop_path || item.poster_path;
+      if (path) {
+        const url = item.backdrop_path ? BACKDROP + item.backdrop_path : POSTER + item.poster_path;
+        return `background-image:url('${url}')`;
+      }
+      return `background:
+        radial-gradient(circle at 18% 18%, rgba(229,9,20,.22), transparent 24%),
+        linear-gradient(135deg, #202020 0%, #111111 100%)`;
+    }
+
+    async function fetchJSON(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Request failed");
+      return res.json();
+    }
+
+    async function fetchTvShowDetails(tvId) {
+      if (tvShowDetailsCache[tvId]) return tvShowDetailsCache[tvId];
+      const url = `https://api.themoviedb.org/3/tv/${tvId}?api_key=${API_KEY}&language=en-US`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Failed to fetch TV show details");
+      const data = await response.json();
+      tvShowDetailsCache[tvId] = data;
+      return data;
+    }
+
+    function createSeasonOptionsForShow(tvShow) {
+      if (!tvShow.seasons) return "";
+      return tvShow.seasons
+        .filter(season => season.season_number > 0)
+        .map(season => `<option value="${season.season_number}">Season ${season.season_number}</option>`)
+        .join("");
+    }
+
+    function createEpisodeOptionsForSeason(tvShow, seasonNumber) {
+      const season = tvShow.seasons.find(s => s.season_number === Number(seasonNumber));
+      if (!season || !season.episode_count) return "";
+      return Array.from({ length: season.episode_count }, (_, i) => {
+        const epNum = i + 1;
+        return `<option value="${epNum}">Episode ${epNum}</option>`;
+      }).join("");
+    }
+
+    function bindSeasonChangeHandler(tileElement, tvShow) {
+      const seasonSelect = tileElement.querySelector(".season-select");
+      const episodeSelect = tileElement.querySelector(".episode-select");
+      if (!seasonSelect || !episodeSelect) return;
+
+      seasonSelect.addEventListener("change", () => {
+        episodeSelect.innerHTML = createEpisodeOptionsForSeason(tvShow, seasonSelect.value);
+      });
+    }
+
+    async function createCard(item, index = 0) {
+      const overview = item.overview?.trim() || "No overview available.";
+      const mediaType = item.media_type || (item.first_air_date ? "tv" : "movie");
+      const title = item.title || item.name || "Untitled";
+      const escapedTitle = title.replace(/'/g, "\\'");
+
+      if (mediaType === "tv") {
+        let tvShow = null;
+        try {
+          tvShow = await fetchTvShowDetails(item.id);
+        } catch (e) {}
+
+        const seasonOptions = tvShow ? createSeasonOptionsForShow(tvShow) : "";
+        const episodeOptions = tvShow ? createEpisodeOptionsForSeason(tvShow, 1) : "";
+
+        const tvControls = `
+          <div class="tv-controls">
+            <select class="tv-select season-select" onclick="event.stopPropagation()">
+              ${seasonOptions}
+            </select>
+            <select class="tv-select episode-select" onclick="event.stopPropagation()">
+              ${episodeOptions}
+            </select>
+          </div>
+          <button class="launch-link" onclick="event.stopPropagation(); const p=this.parentElement; window.launchTVShow('${item.id}', '${escapedTitle}', p.querySelector('.season-select').value, p.querySelector('.episode-select').value);">Launch</button>
+        `;
+
+        const cardHtml = `
+          <article class="tile" style="animation-delay:${index * 55}ms" data-id="${item.id}" data-type="${mediaType}">
+            <div class="tile-bg" style="${imageStyle(item)}"></div>
+            <div class="tile-content">
+              <div class="row">
+                <span class="badge">${getType(item)}</span>
+                <span class="badge score">★ ${item.vote_average ? item.vote_average.toFixed(1) : "N/A"}</span>
+              </div>
+              <h3 class="title">${escapeHtml(title)}</h3>
+              <div class="sub">
+                <span>${getYear(item)}</span>
+              </div>
+              <p class="overview">${escapeHtml(overview)}</p>
+              ${tvControls}
+            </div>
+          </article>
+        `;
+
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = cardHtml.trim();
+        const cardElement = tempDiv.firstElementChild;
+
+        if (tvShow) bindSeasonChangeHandler(cardElement, tvShow);
+
+        cardElement.addEventListener("click", (e) => {
+          if (!e.target.closest(".launch-link") && !e.target.closest("select")) {
+            openDetails(item.id, mediaType);
+          }
+        });
+
+        return cardElement;
+      } else {
+        const movieButton = `
+          <button class="launch-link" onclick="event.stopPropagation(); window.launchMovie('${item.id}', '${escapedTitle}')">Launch</button>
+        `;
+
+        const cardHtml = `
+          <article class="tile" style="animation-delay:${index * 55}ms" data-id="${item.id}" data-type="${mediaType}">
+            <div class="tile-bg" style="${imageStyle(item)}"></div>
+            <div class="tile-content">
+              <div class="row">
+                <span class="badge">${getType(item)}</span>
+                <span class="badge score">★ ${item.vote_average ? item.vote_average.toFixed(1) : "N/A"}</span>
+              </div>
+              <h3 class="title">${escapeHtml(title)}</h3>
+              <div class="sub">
+                <span>${getYear(item)}</span>
+              </div>
+              <p class="overview">${escapeHtml(overview)}</p>
+              ${movieButton}
+            </div>
+          </article>
+        `;
+
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = cardHtml.trim();
+        const cardElement = tempDiv.firstElementChild;
+
+        cardElement.addEventListener("click", (e) => {
+          if (!e.target.closest(".launch-link")) {
+            openDetails(item.id, mediaType);
+          }
+        });
+
+        return cardElement;
+      }
+    }
+
+    function createRailCard(item) {
+      const title = item.title || item.name || "Untitled";
+      const year = getYear(item);
+      const type = getType(item);
+      const rating = item.vote_average ? item.vote_average.toFixed(1) : "N/A";
+      const escapedTitle = title.replace(/'/g, "\\'");
+      const mediaType = item.media_type || (item.first_air_date ? "tv" : "movie");
+
+      const article = document.createElement("article");
+      article.className = "media-card";
+      article.setAttribute("data-id", item.id);
+      article.setAttribute("data-type", mediaType);
+
+      article.innerHTML = `
+        <div class="card-bg" style="${imageStyle(item)}"></div>
+        <div class="card-top-fade"></div>
+        <div class="card-content">
+          <div class="card-meta-top">
+            <span class="pill">${type}</span>
+            <span class="pill score">★ ${rating}</span>
+          </div>
+          <h3 class="card-title">${escapeHtml(title)}</h3>
+          <div class="card-sub">
+            <span>${year}</span>
+            <span class="dot">•</span>
+            <span>${type}</span>
+          </div>
+          <button class="launch-link">${mediaType === "tv" ? "Watch Now" : "Watch Now"}</button>
+        </div>
+      `;
+
+      article.addEventListener("click", (e) => {
+        if (e.target.closest(".launch-link")) {
+          if (mediaType === "tv") {
+            window.launchTVShow(item.id, escapedTitle, 1, 1);
+          } else {
+            window.launchMovie(item.id, escapedTitle);
+          }
+          return;
+        }
+        openDetails(item.id, mediaType);
+      });
+
+      return article;
+    }
+
+    function createRailSection(id, title, subtitle = "") {
+      const section = document.createElement("section");
+      section.className = "rail-section reveal";
+      section.id = id;
+
+      section.innerHTML = `
+        <div class="rail-head">
+          <div class="rail-title-wrap">
+            <span class="rail-accent" aria-hidden="true"></span>
+            <div>
+              <h2 class="rail-title">${escapeHtml(title)}</h2>
+              ${subtitle ? `<div class="rail-sub">${escapeHtml(subtitle)}</div>` : ""}
+            </div>
+          </div>
+          <div class="rail-controls">
+            <button class="rail-arrow" type="button" aria-label="Scroll left">‹</button>
+            <button class="rail-arrow" type="button" aria-label="Scroll right">›</button>
+          </div>
+        </div>
+        <div class="rail-shell">
+          <div class="rail" aria-label="${escapeHtml(title)}"></div>
+        </div>
+      `;
+
+      const rail = section.querySelector(".rail");
+      const [leftBtn, rightBtn] = section.querySelectorAll(".rail-arrow");
+
+      leftBtn.addEventListener("click", () => {
+        rail.scrollBy({ left: -rail.clientWidth * 0.9, behavior: "smooth" });
+      });
+
+      rightBtn.addEventListener("click", () => {
+        rail.scrollBy({ left: rail.clientWidth * 0.9, behavior: "smooth" });
+      });
+
+      return section;
+    }
+
+    function mountRail(section, items) {
+      const rail = section.querySelector(".rail");
+      rail.innerHTML = "";
+      items.forEach(item => rail.appendChild(createRailCard(item)));
+      bindCursorHoverTargets(section);
+    }
+
+    function filterMoviesOnly(items = []) {
+      return items.filter(item => {
+        const media = item.media_type || (item.first_air_date ? "tv" : "movie");
+        return !item.adult && (media === "movie" || media === "tv");
+      });
+    }
+
+    function uniqueById(items = []) {
+      const seen = new Map();
+      items.forEach(item => {
+        if (!seen.has(item.id)) seen.set(item.id, item);
+      });
+      return Array.from(seen.values());
+    }
+
+    async function fetchTrendingRail() {
+      const data = await fetchJSON(`https://api.themoviedb.org/3/trending/all/week?api_key=${API_KEY}`);
+      return uniqueById(filterMoviesOnly(data.results || [])).slice(0, 18);
+    }
+
+    async function fetchTopRatedRail() {
+      const data = await fetchJSON(`https://api.themoviedb.org/3/movie/top_rated?api_key=${API_KEY}&language=en-US&page=1`);
+      return uniqueById(filterMoviesOnly(data.results || []).map(item => ({ ...item, media_type: "movie" }))).slice(0, 18);
+    }
+
+    async function fetchGenreRail(genreId) {
+      if (genreRailCache.has(genreId)) return genreRailCache.get(genreId);
+      const data = await fetchJSON(`https://api.themoviedb.org/3/discover/movie?api_key=${API_KEY}&language=en-US&sort_by=popularity.desc&include_adult=false&include_video=false&page=1&with_genres=${genreId}`);
+      const items = uniqueById((data.results || []).map(item => ({ ...item, media_type: "movie" }))).slice(0, 18);
+      genreRailCache.set(genreId, items);
+      return items;
+    }
+
+    async function renderFeaturedRails() {
+      featuredRails.innerHTML = "";
+
+      for (let i = 0; i < SPECIAL_SECTIONS.length; i++) {
+        const special = SPECIAL_SECTIONS[i];
+        const section = createRailSection(`rail-${special.key}`, special.title, special.subtitle);
+        section.style.animationDelay = `${i * 60}ms`;
+        featuredRails.appendChild(section);
+
+        try {
+          const items = special.key === "trending" ? await fetchTrendingRail() : await fetchTopRatedRail();
+          mountRail(section, items);
+        } catch {
+          const rail = section.querySelector(".rail");
+          rail.innerHTML = `<div class="empty-state">Couldn’t load this section right now.</div>`;
+        }
+      }
+
+      for (let i = 0; i < GENRES.length; i++) {
+        const genre = GENRES[i];
+        const section = createRailSection(`genre-${genre.id}`, genre.name, `Popular ${genre.name.toLowerCase()} picks`);
+        section.style.animationDelay = `${(i + 2) * 60}ms`;
+        featuredRails.appendChild(section);
+
+        try {
+          const items = await fetchGenreRail(genre.id);
+          mountRail(section, items);
+        } catch {
+          const rail = section.querySelector(".rail");
+          rail.innerHTML = `<div class="empty-state">Couldn’t load ${escapeHtml(genre.name)} right now.</div>`;
+        }
+      }
+
+      bindCursorHoverTargets(featuredRails);
+      observeReveals();
+    }
+
+    function renderGenreChips() {
+      genreFilters.innerHTML = "";
+
+      const allBtn = document.createElement("button");
+      allBtn.className = "genre-chip active";
+      allBtn.type = "button";
+      allBtn.textContent = "Browse All";
+      allBtn.addEventListener("click", () => {
+        if (searchInput.value.trim()) {
+          searchInput.value = "";
+          showBrowseMode();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        setActiveChip(allBtn);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      genreFilters.appendChild(allBtn);
+
+      GENRES.forEach((genre) => {
+        const btn = document.createElement("button");
+        btn.className = "genre-chip";
+        btn.type = "button";
+        btn.textContent = genre.name;
+        btn.addEventListener("click", () => {
+          setActiveChip(btn);
+          document.getElementById(`genre-${genre.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        genreFilters.appendChild(btn);
+      });
+
+      bindCursorHoverTargets(genreFilters);
+    }
+
+    function setActiveChip(activeBtn) {
+      genreFilters.querySelectorAll(".genre-chip").forEach(btn => btn.classList.remove("active"));
+      activeBtn.classList.add("active");
+    }
+
+    async function searchTitles(query) {
+      showSearchMode();
+      searchInfo.textContent = "Searching...";
+      resultsEl.innerHTML = `<div class="empty-state">Loading results...</div>`;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      try {
+        const endpoint = "https://api.themoviedb.org/3/search/multi";
+        const data = await fetchJSON(
+          `${endpoint}?api_key=${API_KEY}&query=${encodeURIComponent(query)}&include_adult=false&language=en-US&page=1`
+        );
+
+        const results = (data.results || []).filter((item) => {
+          const media = item.media_type || (item.first_air_date ? "tv" : "movie");
+          return !item.adult && (media === "movie" || media === "tv");
+        });
+
+        if (!results.length) {
+          searchInfo.textContent = `No results for “${query}”`;
+          resultsEl.innerHTML = `<div class="empty-state">No titles matched your search.</div>`;
+          return;
+        }
+
+        function normalize(str) {
+          return str.toLowerCase().replace(/[-._\s]/g, "");
+        }
+
+        const normalizedQuery = normalize(query);
+        const queryKeywords = query.toLowerCase().split(/\s+/).filter(Boolean);
+
+        const fuse = new Fuse(results, {
+          keys: ["title", "name"],
+          threshold: 0.65,
+          ignoreLocation: true,
+          minMatchCharLength: 2
+        });
+
+        const fuzzyResults = fuse.search(normalizedQuery).map(r => r.item);
+
+        const containsAllKeywords = results.filter(item => {
+          const target = (item.title || item.name || "").toLowerCase();
+          return queryKeywords.every(kw => target.includes(kw));
+        });
+
+        const combinedResultsMap = new Map();
+        fuzzyResults.forEach(item => combinedResultsMap.set(item.id, item));
+        containsAllKeywords.forEach(item => {
+          if (!combinedResultsMap.has(item.id)) combinedResultsMap.set(item.id, item);
+        });
+
+        const combinedResults = Array.from(combinedResultsMap.values());
+
+        if (!combinedResults.length) {
+          searchInfo.textContent = `No results for “${query}”`;
+          resultsEl.innerHTML = `<div class="empty-state">No titles matched your search.</div>`;
+          return;
+        }
+
+        searchInfo.textContent = `${combinedResults.length} result${combinedResults.length !== 1 ? "s" : ""} for “${query}”`;
+        resultsEl.innerHTML = "";
+
+        for (let i = 0; i < combinedResults.length && i < 20; i++) {
+          const card = await createCard(combinedResults[i], i);
+          resultsEl.appendChild(card);
+        }
+
+        bindCursorHoverTargets(resultsEl);
+      } catch (error) {
+        searchInfo.textContent = "Search failed";
+        resultsEl.innerHTML = `<div class="empty-state">Something went wrong while searching.</div>`;
+      }
+    }
+
+    function openEmbedWindow(url, title) {
+      const win = window.open("", "_blank");
+      if (!win) {
+        alert("Pop-up blocked. Please enable pop-ups for this site.");
+        return;
+      }
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>${escapeHtml(title)}</title>
+          <style>
+            body, html { margin: 0; padding: 0; height: 100%; width: 100%; background: #000; overflow: hidden; }
+            iframe { border: none; width: 100%; height: 100%; display: block; }
+          </style>
+        </head>
+        <body>
+          <iframe src="${url}" width="100%" height="100%" frameborder="0" scrolling="no" allowfullscreen></iframe>
+        </body>
+        </html>
+      `);
+      win.document.close();
+    }
+
+    window.launchMovie = function(id, title) {
+      const url = `https://vidsrc.sbs/embed/movie/${id}`;
+      openEmbedWindow(url, title || "Movie Player");
+    };
+
+    window.launchTVShow = function(id, title, season, episode) {
+      const s = Number(season) > 0 ? Number(season) : 1;
+      const e = Number(episode) > 0 ? Number(episode) : 1;
+      const url = `https://vidsrc.sbs/embed/tv/${id}/${s}/${e}`;
+      openEmbedWindow(url, `${title || "TV Show"} - S${s}E${e}`);
+    };
+
+    async function openDetails(id, type) {
+      try {
+        const mediaType = type === "tv" ? "tv" : "movie";
+        const details = await fetchJSON(`https://api.themoviedb.org/3/${mediaType}/${id}?api_key=${API_KEY}&language=en-US&append_to_response=videos,credits`);
+        const trailer = (details.videos?.results || []).find(v => v.site === "YouTube" && v.type === "Trailer");
+        const cast = (details.credits?.cast || []).slice(0, 8).map(c => c.name).join(", ") || "Not available";
+
+        modalTitle.textContent = details.title || details.name || "Untitled";
+        modalOverview.textContent = details.overview || "No overview available.";
+        modalRelease.textContent = details.release_date || details.first_air_date || "N/A";
+        modalRating.textContent = details.vote_average ? details.vote_average.toFixed(1) : "N/A";
+        modalLanguage.textContent = details.original_language ? details.original_language.toUpperCase() : "N/A";
+        modalCast.textContent = cast;
+
+        if (trailer?.key) {
+          modalTrailer.style.display = "";
+          modalTrailerIframe.src = `https://www.youtube.com/embed/${trailer.key}`;
+        } else {
+          modalTrailer.style.display = "none";
+          modalTrailerIframe.src = "";
+        }
+
+        modal.setAttribute("aria-hidden", "false");
+        modal.classList.add("open");
+        document.body.style.overflow = "hidden";
+      } catch (e) {
+        modalTitle.textContent = "Unavailable";
+        modalOverview.textContent = "Could not load details for this title.";
+        modalRelease.textContent = "N/A";
+        modalRating.textContent = "N/A";
+        modalLanguage.textContent = "N/A";
+        modalCast.textContent = "N/A";
+        modalTrailer.style.display = "none";
+        modalTrailerIframe.src = "";
+        modal.setAttribute("aria-hidden", "false");
+        modal.classList.add("open");
+        document.body.style.overflow = "hidden";
+      }
+    }
+
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const query = searchInput.value.trim();
+
+      if (!query) {
+        showBrowseMode();
+        return;
+      }
+
+      searchTitles(query);
+    });
+
+    searchInput.addEventListener("input", () => {
+      if (!searchInput.value.trim()) {
+        showBrowseMode();
+      }
+    });
+
+    modalClose.addEventListener("click", () => {
+      modal.setAttribute("aria-hidden", "true");
+      modal.classList.remove("open");
+      modalTrailerIframe.src = "";
+      document.body.style.overflow = "";
+    });
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        modal.setAttribute("aria-hidden", "true");
+        modal.classList.remove("open");
+        modalTrailerIframe.src = "";
+        document.body.style.overflow = "";
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.getAttribute("aria-hidden") === "false") {
+        modal.setAttribute("aria-hidden", "true");
+        modal.classList.remove("open");
+        modalTrailerIframe.src = "";
+        document.body.style.overflow = "";
+      }
+    });
+
+    let revealObserver;
+    function observeReveals() {
+      if (revealObserver) revealObserver.disconnect();
+
+      revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) entry.target.classList.add("in-view");
+        });
+      }, { threshold: 0.14 });
+
+      document.querySelectorAll(".reveal").forEach(el => revealObserver.observe(el));
+    }
+
+    renderGenreChips();
+    renderFeaturedRails();
+    observeReveals();
+  </script>
+</body>
+</html>
